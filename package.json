@@ -1,0 +1,12 @@
+{
+  "name": "mmm-gesturezone",
+  "version": "0.1.0",
+  "description": "Invisible ordered-gesture zone for MagicMirror²",
+  "main": "MMM-GestureZone.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/acamann/MMM-GestureZone.git"
+  },
+  "keywords": ["MagicMirror", "MagicMirror²", "module", "gesture"]
+}

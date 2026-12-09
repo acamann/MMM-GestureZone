@@ -1,0 +1,114 @@
+/* =====================================================
+   MMM-GestureZone — Invisible Gesture Zone at Dock Bottom
+   ===================================================== */
+
+/* -----------------------------------------------------
+   1. Pin to the Bottom of the Dock
+
+   Same flex slot the retired reload button used: `margin-top: auto`
+   owns the bottom edge; anything else rendered below
+   would push this zone up. Only one auto margin per
+   column. If another bottom-docked module renders after
+   this one, give it `margin-top: 0`.
+   ----------------------------------------------------- */
+.region.top.right .container > .module.MMM-GestureZone {
+  margin: auto 0 0 0 !important;
+  width: 100% !important;
+  padding: 0 !important;
+}
+
+.region.top.right .module.MMM-GestureZone .module-content {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* -----------------------------------------------------
+   2. The Zone
+
+   Invisible but interactive. `touch-action: none` stops
+   the browser claiming swipes; the transparent
+   background keeps it invisible at rest. The zone keeps
+   a real touch-target height; it is never hidden with
+   `display:none` / `visibility:hidden`, which would kill
+   pointer events.
+   ----------------------------------------------------- */
+.module.MMM-GestureZone .gesture-zone {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  height: var(--gesture-zone-height, 44px) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+  border: 0 !important;
+  cursor: default !important;
+  touch-action: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* -----------------------------------------------------
+   3. Indicator
+
+   Small lock badge centred in the zone, invisible at
+   rest. `unlocked` while Parent Mode is on; `locked`
+   swaps in on dismissal; `.is-visible` fades it in and
+   out. Opacity-only animation; reduced motion safe.
+   ----------------------------------------------------- */
+.module.MMM-GestureZone .gesture-zone-indicator {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 24px !important;
+  height: 24px !important;
+  margin: -12px 0 0 -12px !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  transition: opacity 0.4s ease !important;
+  pointer-events: none !important;
+}
+
+.module.MMM-GestureZone .gesture-zone-indicator::before {
+  content: "" !important;
+  display: block !important;
+  width: 24px !important;
+  height: 24px !important;
+  background-color: #ffffff !important;
+  -webkit-mask-size: contain !important;
+  mask-size: contain !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-position: center !important;
+  mask-position: center !important;
+}
+
+.module.MMM-GestureZone .gesture-zone-indicator.icon-unlocked::before {
+  -webkit-mask-image: url("lock_open.svg") !important;
+  mask-image: url("lock_open.svg") !important;
+}
+
+.module.MMM-GestureZone .gesture-zone-indicator.icon-locked::before {
+  -webkit-mask-image: url("lock_closed.svg") !important;
+  mask-image: url("lock_closed.svg") !important;
+}
+
+.module.MMM-GestureZone .gesture-zone-indicator.is-visible {
+  opacity: 1 !important;
+}
+
+/* When dismissing, Parent Mode clears `.is-visible` after
+   the icon has swapped to `locked`; opacity transition
+   fades it away. */
+
+@media (prefers-reduced-motion: reduce) {
+  .module.MMM-GestureZone .gesture-zone-indicator {
+    transition: none !important;
+  }
+}
