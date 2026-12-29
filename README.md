@@ -50,7 +50,9 @@ MagicMirror². No `node_helper`, no external requests.
 - `action: "reset"`: clear matcher history.
 
 Matching is ordered and contiguous. `windowMs` is the maximum gap between
-contacts. Longest match wins. Conditional matching holds a shorter match
+contacts; an individual binding may override it with its own `windowMs`
+(e.g. a five-tap gesture at human pace), which also widens how long a
+shorter prefix match is held for that binding. Longest match wins. Conditional matching holds a shorter match
 briefly when a longer binding shares it as a prefix; any further contact
 cancels it. In particular `[tap]` + `[tap,swipeLeft]` disambiguates single
 tap from tap-then-swipe-left.

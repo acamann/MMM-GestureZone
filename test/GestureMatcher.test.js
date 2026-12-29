@@ -263,3 +263,54 @@ test("malformed bindings are dropped", () => {
 	mm.matchContact(TAP, 0);
 	assert.strictEqual(mm.matchContact(TAP, 200), null);
 });
+
+test("per-binding windowMs widens only that binding's gaps", () => {
+	const mm = matcher([
+		{ id: "saver", gesture: [TAP, TAP, TAP, TAP, TAP], windowMs: 2000 },
+		{ id: "pair", gesture: [TAP, TAP] }
+	], 800);
+	// 900ms gaps: too slow for the global 800ms pair, fine for saver.
+	// History retention must follow the widest binding window or the
+	// early contacts would be trimmed away before the fifth tap.
+	assert.strictEqual(mm.matchContact(TAP, 0), null);
+	assert.strictEqual(mm.matchContact(TAP, 900), null);
+	assert.strictEqual(mm.matchContact(TAP, 1800), null);
+	assert.strictEqual(mm.matchContact(TAP, 2700), null);
+	const triggered = mm.matchContact(TAP, 3600);
+	assert.strictEqual(triggered.id, "saver");
+});
+
+test("pending shorter match waits for the longer binding's window", () => {
+	const mm = matcher([
+		{ id: "off", gesture: [TAP] },
+		{ id: "saver", gesture: [TAP, TAP, TAP], windowMs: 2000 }
+	], 800);
+
+	assert.strictEqual(mm.matchContact(TAP, 0), null); // deferred: saver shares the prefix
+	const pending = mm.checkPendingTail(0);
+	assert.strictEqual(pending.scheduleTimer, true);
+	assert.strictEqual(pending.binding.id, "off");
+	assert.strictEqual(pending.waitMs, 2000); // the longer binding's window, not the global 800
+
+	// A contact 1500ms later (beyond the global window) still extends the
+	// sequence instead of letting the deferred [tap] fire first.
+	assert.strictEqual(mm.matchContact(TAP, 1500), null);
+	const triggered = mm.matchContact(TAP, 3000);
+	assert.strictEqual(triggered.id, "saver");
+});
+
+test("commit consumes a deferred match under per-binding windows", () => {
+	const mm = matcher([
+		{ id: "off", gesture: [TAP] },
+		{ id: "saver", gesture: [TAP, TAP], windowMs: 2000 }
+	], 800);
+
+	mm.matchContact(TAP, 0);
+	const pending = mm.checkPendingTail(0);
+	mm.commit(pending.binding);
+
+	// Consumed: the next tap starts a fresh prefix rather than completing saver.
+	assert.strictEqual(mm.matchContact(TAP, 1500), null);
+	const triggered = mm.matchContact(TAP, 3000);
+	assert.strictEqual(triggered.id, "saver");
+});

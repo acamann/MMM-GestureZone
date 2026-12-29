@@ -133,11 +133,31 @@
 			if (Number.isFinite(parsed) && parsed > 0) windowMs = parsed;
 		}
 
+		/** A binding's own windowMs when valid, else the matcher-wide one. */
+		function effectiveWindow (binding) {
+			const parsed = Number(binding?.windowMs);
+			return Number.isFinite(parsed) && parsed > 0 ? parsed : windowMs;
+		}
+
+		/** Widest window any binding needs; history must retain that much. */
+		function maxWindowMs () {
+			return bindings.reduce((max, binding) => Math.max(max, effectiveWindow(binding)), windowMs);
+		}
+
+		/** Does `longer` start with every token of `shorter` (and outlength it)? */
+		function sharesPrefix (longer, shorter) {
+			if (longer.length <= shorter.length) return false;
+			for (let i = 0; i < shorter.length; i++) {
+				if (longer[i] !== shorter[i]) return false;
+			}
+			return true;
+		}
+
 		/** Check consecutive-gap timing inside entries[start..end]. */
-		function timingOk (entries, start, end) {
+		function timingOk (entries, start, end, win = windowMs) {
 			for (let i = start + 1; i <= end; i++) {
 				const gap = entries[i].at - entries[i - 1].at;
-				if (gap < 0 || gap > windowMs) return false;
+				if (gap < 0 || gap > win) return false;
 			}
 			return true;
 		}
@@ -146,36 +166,27 @@
 		 * Full match of `sequence` at the tail.
 		 * @returns {{matchStart:number}|null}
 		 */
-		function lastKMatch (sequence, entries) {
+		function lastKMatch (sequence, entries, win = windowMs) {
 			const k = sequence.length;
 			if (k === 0 || entries.length < k) return null;
 			const matchStart = entries.length - k;
 			for (let i = 0; i < k; i++) {
 				if (entries[matchStart + i].type !== sequence[i]) return null;
 			}
-			if (!timingOk(entries, matchStart, matchStart + k - 1)) return null;
+			if (!timingOk(entries, matchStart, matchStart + k - 1, win)) return null;
 			return { matchStart };
 		}
 
 		/** Does any strictly longer binding have `sequence` as a prefix? */
 		function hasLongerMatchSharingPrefix (sequence) {
-			for (const binding of bindings) {
-				const longer = binding.gesture;
-				if (longer.length <= sequence.length) continue;
-				let shares = true;
-				for (let i = 0; i < sequence.length; i++) {
-					if (longer[i] !== sequence[i]) { shares = false; break; }
-				}
-				if (shares) return true;
-			}
-			return false;
+			return bindings.some((binding) => sharesPrefix(binding.gesture, sequence));
 		}
 
 		/** Every full match at the current tail. */
 		function matchingAtTail () {
 			const matching = [];
 			for (const binding of bindings) {
-				const match = lastKMatch(binding.gesture, history);
+				const match = lastKMatch(binding.gesture, history, effectiveWindow(binding));
 				if (match) matching.push({ binding, matchStart: match.matchStart });
 			}
 			return matching;
@@ -195,12 +206,14 @@
 			history.sort((a, b) => a.at - b.at);
 
 			// Trim only contacts before a broken consecutive gap in the
-			// contiguous run ending at this contact. `windowMs` bounds gaps
-			// BETWEEN contacts, not total match duration.
+			// contiguous run ending at this contact. The window bounds gaps
+			// BETWEEN contacts, not total match duration; retention uses the
+			// widest per-binding window so slow sequences stay matchable.
+			const trimWindow = maxWindowMs();
 			let keepFrom = history.length - 1;
 			for (let i = history.length - 2; i >= 0; i--) {
 				const gap = history[i + 1].at - history[i].at;
-				if (gap < 0 || gap > windowMs) break;
+				if (gap < 0 || gap > trimWindow) break;
 				keepFrom = i;
 			}
 			history = history.slice(keepFrom);
@@ -257,7 +270,15 @@
 
 			const lastContact = history[history.length - 1];
 			const elapsedSinceContactStart = Math.max(0, completedAt - lastContact.at);
-			const waitMs = Math.max(1, windowMs - elapsedSinceContactStart);
+			// Hold for as long as the widest longer candidate sharing the
+			// prefix could still arrive (a per-binding windowMs widens this).
+			let waitWindow = windowMs;
+			for (const binding of bindings) {
+				if (sharesPrefix(binding.gesture, best.binding.gesture)) {
+					waitWindow = Math.max(waitWindow, effectiveWindow(binding));
+				}
+			}
+			const waitMs = Math.max(1, waitWindow - elapsedSinceContactStart);
 
 			return { scheduleTimer: true, waitMs, binding: { ...best.binding } };
 		}
@@ -268,7 +289,7 @@
 		 */
 		function commit (bindingToFire = null) {
 			if (!bindingToFire) return;
-			const match = lastKMatch(bindingToFire.gesture, history);
+			const match = lastKMatch(bindingToFire.gesture, history, effectiveWindow(bindingToFire));
 			if (match) history = history.slice(0, match.matchStart);
 		}
 
